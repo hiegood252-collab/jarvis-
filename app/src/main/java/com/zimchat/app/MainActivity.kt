@@ -5,9 +5,11 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -37,69 +39,110 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         } else if (handsFree) listenAgain()
     }
 
+    private fun setFace(mood: String) {
+        binding.tvFace.text = when (mood) {
+            "sleep" -> "😴"
+            "happy" -> "😊"
+            "thinking" -> "🤔"
+            "music" -> "🎵"
+            "love" -> "😍"
+            else -> "🤖"
+        }
+    }
+
+    private fun startBubble() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            speak("Please allow display over other apps, then say show bubble again.")
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            return
+        }
+        val s = Intent(this, ZimChatService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(s) else startService(s)
+        speak("Bubble is now on your home screen.")
+    }
+
     private fun handleHeard(heard: String) {
         val q = heard.lowercase(Locale.ENGLISH)
+        // WAKE WORD = "WAKE UP" ONLY
         if (!isAwake) {
-            if (q.contains("hey zimchat") || q.contains("hey zim chat") || q.contains("zimchat") || q.contains("wake up")) {
-                isAwake = true
+            if (q.contains("wake up")) {
+                isAwake = true; setFace("happy")
                 binding.tvStatus.text = "ZimChat is AWAKE\n\nYou: $heard"
                 binding.btnTalk.text = "SLEEP"
-                speak("Yes, I'm here. What do you want?")
+                speak("Yes, I'm awake. Tell me what to do, no need to touch.")
             } else {
-                binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me\n\nI heard: $heard"
+                setFace("sleep")
+                binding.tvStatus.text = "Sleeping... Say 'Wake up' to wake me\n\nI heard: $heard"
                 if (handsFree) listenAgain()
             }
             return
         }
-        if (q.contains("go to sleep") || q.contains("sleep")) {
-            isAwake = false
-            binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
-            binding.btnTalk.text = "WAKE"
-            speak("Okay, going to sleep. Say Hey ZimChat to wake me.")
+        if (q.contains("go to sleep")) { isAwake = false; setFace("sleep"); binding.tvStatus.text = "Sleeping... Say 'Wake up' to wake me"; binding.btnTalk.text = "WAKE"; speak("Okay, going to sleep. Say wake up to wake me."); return }
+        if (q.contains("show bubble") || q.contains("show face") || q.contains("show on home")) { startBubble(); return }
+        if (q.contains("hide bubble") || q.contains("remove bubble") || q.contains("hide face")) { stopService(Intent(this, ZimChatService::class.java)); speak("Bubble hidden."); return }
+        if (q.contains("go home")) {
+            speak("Going home. Bubble stays on screen. Say wake up to wake me.")
+            handler.postDelayed({ val i = Intent(Intent.ACTION_MAIN); i.addCategory(Intent.CATEGORY_HOME); i.flags = Intent.FLAG_ACTIVITY_NEW_TASK; startActivity(i) }, 1500)
             return
         }
-        if (q.contains("play music") || q.contains("play song") || q.contains("play ")) {
+        if (q.contains("search") || q.contains("google ")) {
+            var query = q.replace("search for","").replace("search","").replace("on google","").replace("google","").trim()
+            if (query.isEmpty()) query = "Zimbabwe"
+            setFace("thinking"); speak("Searching Google for $query.")
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)))) } catch (e: Exception) {}
+            handler.postDelayed({ if (handsFree) startListening() }, 3000); return
+        }
+        if (q.contains("mhoro") || q.contains("makadii")) { setFace("love"); speak("Mhoro! Ndiri zvakanaka, iwe wakadii?"); return }
+        if (q.contains("sawubona") || q.contains("unjani")) { setFace("love"); speak("Sawubona! Ngikhona, wena unjani?"); return }
+        if (q.contains("remind me")) {
+            val mins = Regex("(\\d+)").find(q)?.value?.toIntOrNull() ?: 1
+            val task = q.substringAfter("to", "something").trim()
+            speak("Okay, I will remind you in $mins minutes to $task.")
+            handler.postDelayed({ speak("Reminder! Time to $task.") }, (mins * 60 * 1000).toLong()); return
+        }
+        if (q.contains("call ")) { speak("Opening dialer."); try { startActivity(Intent(Intent.ACTION_DIAL)) } catch (e: Exception) {}; return }
+        if (q.contains("open ")) {
+            val appName = q.replace("open ", "").trim()
+            setFace("thinking")
+            if (openAnyApp(appName)) speak("Opening $appName.") else speak("I could not find $appName.")
+            return
+        }
+        if (q.contains("play ")) {
             val song = q.replace("play music","").replace("play song","").replace("play ","").trim()
-            binding.tvStatus.text = "You: $heard\n\nPlaying: $song"
-            if (song.isEmpty()) {
-                speak("Opening music for you. Tap the first video to play it.")
-                openYouTube("Zimbabwe music")
-            } else {
-                speak("Found $song on YouTube. Tap the first video to play it.")
-                openYouTube(song)
-            }
-            return
+            setFace("music"); speak("Found $song on YouTube. Tap the first video to play it.")
+            openYouTube(if (song.isEmpty()) "Zimbabwe music" else song); return
         }
-        if (q.contains("story") || q.contains("tell me")) {
+        if (q.contains("story")) {
             storyCount++
-            val story = if (storyCount % 2 == 1) {
-                "Once upon a time in a small village in Zimbabwe, there lived a clever boy named Tinashe. One day, he found a talking bird in the forest. The bird said, if you are kind and honest, good things will follow you. Tinashe helped his mother, shared his food with others, and worked hard at school. Years later, he became a great teacher, and everyone in the village loved him. The moral is, kindness always wins."
-            } else {
-                "Long ago, there was a lion and a mouse in the bush. The lion caught the mouse, but the mouse begged, please let me go, one day I will help you. The lion laughed and let him go. Later, hunters trapped the lion in a net. The little mouse came and chewed the ropes and freed the lion. The lion learned that even small friends can do great things."
-            }
-            binding.tvStatus.text = "You: $heard\n\nZimChat: Telling a story..."
-            speak(story)
-            return
+            val story = if (storyCount % 2 == 1) "Once upon a time in a small village in Zimbabwe, there lived a clever boy named Tinashe. He was kind and honest, and he helped everyone. Years later he became a great teacher. Kindness always wins."
+            else "Long ago, there was a lion and a mouse in the bush. The lion let the mouse go. Later, hunters trapped the lion, and the little mouse chewed the ropes and freed him. Even small friends can do great things."
+            setFace("happy"); speak(story); return
         }
-        val answer = getAnswer(heard)
-        binding.tvStatus.text = "You: $heard\n\nZimChat: $answer"
-        speak(answer)
+        if (q.contains("what is") && (q.contains("plus") || q.contains("minus") || q.contains("times"))) {
+            val nums = Regex("(\\d+)").findAll(q).map { it.value.toInt() }.toList()
+            if (nums.size >= 2) { val ans = if (q.contains("plus")) nums[0]+nums[1] else if (q.contains("minus")) nums[0]-nums[1] else nums[0]*nums[1]; speak("The answer is $ans"); return }
+        }
+        val answer = getAnswer(heard); setFace("happy")
+        binding.tvStatus.text = "You: $heard\n\nZimChat: $answer"; speak(answer)
+    }
+
+    private fun openAnyApp(name: String): Boolean {
+        val pm = packageManager
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        for (app in apps) {
+            val label = pm.getApplicationLabel(app.activityInfo.applicationInfo).toString().lowercase(Locale.ENGLISH)
+            if (label.contains(name) || name.contains(label)) {
+                try { startActivity(pm.getLaunchIntentForPackage(app.activityInfo.packageName)); handler.postDelayed({ if (handsFree) startListening() }, 2000); return true } catch (e: Exception) {}
+            }
+        }
+        return false
     }
 
     private fun openYouTube(query: String) {
         try {
-            val intent = Intent(Intent.ACTION_SEARCH).apply {
-                setPackage("com.google.android.youtube")
-                putExtra("query", query)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
+            val intent = Intent(Intent.ACTION_SEARCH).apply { setPackage("com.google.android.youtube"); putExtra("query", query); flags = Intent.FLAG_ACTIVITY_NEW_TASK }
             startActivity(intent)
-        } catch (e: Exception) {
-            try {
-                val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://m.youtube.com/results?search_query=" + Uri.encode(query)))
-                startActivity(web)
-            } catch (e2: Exception) { speak("I could not open YouTube.") }
-        }
+        } catch (e: Exception) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://m.youtube.com/results?search_query=" + Uri.encode(query)))) } catch (e2: Exception) {} }
         handler.postDelayed({ if (handsFree) startListening() }, 3000)
     }
 
@@ -111,13 +154,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             q.contains("how are you") -> "I'm doing great, thanks for asking. How are you today?"
             q.contains("your name") || q.contains("who are you") -> "My name is ZimChat. I'm your voice assistant from Zimbabwe."
             q.contains("what time") -> "The time is " + SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date())
-            q.contains("what is the date") || q.contains("today's date") || q.contains("what day") -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).format(Date())
-            q.contains("hello") || q.contains("hi") -> "Hello! Nice to hear from you. What can I do for you?"
-            q.contains("thank") -> "You're welcome. Happy to help."
+            q.contains("what is the date") || q.contains("today's date") -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).format(Date())
+            q.contains("hello") || q.contains("hi") -> "Hello! Nice to hear from you."
+            q.contains("thank") -> "You're welcome."
             q.contains("bye") -> "Goodbye! Talk to you soon."
-            q.contains("weather") -> "I can't check the weather yet, but I hope it's a beautiful day in Bulawayo."
-            q.contains("joke") -> "Why did the chicken cross the road? To get to the other side, of course!"
-            else -> "I heard you say $input. That's interesting, tell me more."
+            q.contains("joke") -> "Why did the chicken cross the road? To get to the other side!"
+            else -> "I heard you say $input. Tell me more."
         }
     }
 
@@ -129,20 +171,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
-        binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
+        setFace("sleep")
+        binding.tvStatus.text = "Sleeping... Say 'Wake up' to wake me\n\nEverything by VOICE - no touch needed"
         binding.btnTalk.text = "WAKE"
         binding.btnTalk.setOnClickListener {
-            if (!isAwake) {
-                isAwake = true
-                handsFree = true
-                binding.btnTalk.text = "SLEEP"
-                speak("Yes, I'm here. What do you want?")
-            } else {
-                isAwake = false
-                binding.btnTalk.text = "WAKE"
-                binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
-                speak("Okay, going to sleep.")
-            }
+            if (!isAwake) { isAwake = true; handsFree = true; binding.btnTalk.text = "SLEEP"; setFace("happy"); speak("Yes, I'm awake.") }
+            else { isAwake = false; binding.btnTalk.text = "WAKE"; setFace("sleep"); speak("Okay, going to sleep. Say wake up to wake me.") }
+        }
+        binding.btnBubble.setOnClickListener { startBubble() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
+            val s = Intent(this, ZimChatService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(s) else startService(s)
         }
     }
 
@@ -154,7 +193,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 override fun onDone(id: String?) { runOnUiThread { if (handsFree) listenAgain() } }
                 override fun onError(id: String?) { runOnUiThread { if (handsFree) listenAgain() } }
             })
-            speakWithId("ZimChat is sleeping. Say Hey ZimChat to wake me.", "welcome")
+            speakWithId("ZimChat is sleeping. Say wake up to wake me.", "welcome")
         }
     }
 
@@ -166,11 +205,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.ENGLISH)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, if (isAwake) "I'm listening..." else "Say Hey ZimChat...")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, if (isAwake) "I'm listening..." else "Say Wake up...")
         }
-        try { isListening = true; voiceLauncher.launch(intent) }
-        catch (e: Exception) { isListening = false; binding.tvStatus.text = "No voice app found. Install Google app." }
+        try { isListening = true; voiceLauncher.launch(intent) } catch (e: Exception) { isListening = false }
     }
-
     override fun onDestroy() { handsFree = false; tts?.shutdown(); super.onDestroy() }
 }
