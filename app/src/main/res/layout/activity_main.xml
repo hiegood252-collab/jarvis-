@@ -3,21 +3,38 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="center"
-    android:padding="24dp">
+    android:padding="24dp"
+    android:gravity="center_horizontal">
+
+    <TextView
+        android:id="@+id/tvFace"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="😴"
+        android:textSize="90sp"
+        android:layout_gravity="center_horizontal" />
+
+    <Button
+        android:id="@+id/btnBubble"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="SHOW ON HOME SCREEN"
+        android:layout_gravity="center_horizontal" />
 
     <TextView
         android:id="@+id/tvStatus"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="ZimChat is ready"
-        android:textSize="22sp" />
+        android:text="Sleeping... Say 'Wake up' to wake me"
+        android:textSize="18sp"
+        android:layout_marginTop="24dp" />
 
     <Button
         android:id="@+id/btnTalk"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:text="WAKE"
         android:layout_marginTop="24dp"
-        android:text="TALK" />
+        android:layout_gravity="center_horizontal" />
 
 </LinearLayout>
