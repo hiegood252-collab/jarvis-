@@ -24,6 +24,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var handsFree = true
     private var isListening = false
+    private var isAwake = false
     private val handler = Handler(Looper.getMainLooper())
 
     private val voiceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -31,15 +32,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (result.resultCode == Activity.RESULT_OK) {
             val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: ""
             if (heard.isNotEmpty()) {
-                val answer = getAnswer(heard)
-                binding.tvStatus.text = "You: $heard\n\nZimChat: $answer"
-                speak(answer)
+                handleHeard(heard)
             } else {
                 if (handsFree) listenAgain()
             }
         } else {
             if (handsFree) listenAgain()
         }
+    }
+
+    private fun handleHeard(heard: String) {
+        val q = heard.lowercase(Locale.ENGLISH)
+        if (!isAwake) {
+            if (q.contains("hey zimchat") || q.contains("hey zim chat") || q.contains("zimchat") || q.contains("wake up")) {
+                isAwake = true
+                binding.tvStatus.text = "ZimChat is AWAKE\n\nYou: $heard"
+                binding.btnTalk.text = "SLEEP"
+                speak("Yes, I'm here. What do you want?")
+            } else {
+                binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me\n\nI heard: $heard"
+                if (handsFree) listenAgain()
+            }
+            return
+        }
+        if (q.contains("go to sleep") || q.contains("sleep")) {
+            isAwake = false
+            binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
+            binding.btnTalk.text = "WAKE"
+            speak("Okay, going to sleep. Say Hey ZimChat to wake me.")
+            return
+        }
+        if (q.contains("stop") && q.contains("listening")) {
+            handsFree = false
+            binding.btnTalk.text = "START"
+            speak("Okay, I'll stop.")
+            return
+        }
+        val answer = getAnswer(heard)
+        binding.tvStatus.text = "You: $heard\n\nZimChat: $answer"
+        speak(answer)
     }
 
     private fun listenAgain() {
@@ -55,7 +86,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             q.contains("what is the date") || q.contains("today's date") || q.contains("what day") -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).format(Date())
             q.contains("hello") || q.contains("hi") -> "Hello! Nice to hear from you. What can I do for you?"
             q.contains("thank") -> "You're welcome. Happy to help."
-            q.contains("stop") || q.contains("bye") -> "Okay, I'll stop listening. Tap start when you're ready."
+            q.contains("bye") -> "Goodbye! Talk to you soon."
             q.contains("weather") -> "I can't check the weather yet, but I hope it's a beautiful day in Bulawayo."
             q.contains("joke") -> "Why did the chicken cross the road? To get to the other side, of course!"
             else -> "I heard you say $input. That's interesting, tell me more."
@@ -70,16 +101,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
-        binding.tvStatus.text = "ZimChat is ready - hands-free"
-        binding.btnTalk.text = "STOP"
+        binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
+        binding.btnTalk.text = "WAKE"
         binding.btnTalk.setOnClickListener {
-            handsFree = !handsFree
-            if (handsFree) {
-                binding.btnTalk.text = "STOP"
-                startListening()
+            if (!isAwake) {
+                isAwake = true
+                handsFree = true
+                binding.btnTalk.text = "SLEEP"
+                speak("Yes, I'm here. What do you want?")
             } else {
-                binding.btnTalk.text = "START"
-                binding.tvStatus.text = "Paused. Tap START to listen again."
+                isAwake = false
+                binding.btnTalk.text = "WAKE"
+                binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
+                speak("Okay, going to sleep.")
             }
         }
     }
@@ -90,25 +124,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
                 override fun onDone(id: String?) {
-                    runOnUiThread {
-                        if (handsFree) listenAgain()
-                    }
+                    runOnUiThread { if (handsFree) listenAgain() }
                 }
                 override fun onError(id: String?) {
                     runOnUiThread { if (handsFree) listenAgain() }
                 }
             })
-            speakWithId("ZimChat is ready. I'm listening, hands-free. Just speak.", "welcome")
+            speakWithId("ZimChat is sleeping. Say Hey ZimChat to wake me.", "welcome")
         }
     }
 
-    private fun speak(text: String) {
-        speakWithId(text, "answer")
-    }
-
+    private fun speak(text: String) { speakWithId(text, "answer") }
     private fun speakWithId(text: String, id: String) {
-        if (text.contains("I'll stop listening")) handsFree = false
-        if (text.contains("I'll stop listening")) binding.btnTalk.text = "START"
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
     }
 
@@ -117,11 +144,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.ENGLISH)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "I'm listening...")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, if (isAwake) "I'm listening..." else "Say Hey ZimChat...")
         }
         try {
             isListening = true
-            binding.tvStatus.text = "Listening... just speak"
             voiceLauncher.launch(intent)
         } catch (e: Exception) {
             isListening = false
