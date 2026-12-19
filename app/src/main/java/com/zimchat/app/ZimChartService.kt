@@ -17,7 +17,9 @@ import androidx.core.app.NotificationCompat
 class ZimChatService : Service() {
     private var wm: WindowManager? = null
     private var bubble: TextView? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
+
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -34,7 +36,6 @@ class ZimChatService : Service() {
             setOnClickListener {
                 val i = Intent(this@ZimChatService, MainActivity::class.java)
                 i.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                i.putExtra("WAKE", true)
                 startActivity(i)
             }
         }
@@ -42,5 +43,6 @@ class ZimChatService : Service() {
         val p = WindowManager.LayoutParams(180, 180, type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 10; y = 200 }
         try { wm?.addView(bubble, p) } catch (e: Exception) {}
     }
+
     override fun onDestroy() { try { wm?.removeView(bubble) } catch (e: Exception) {}; super.onDestroy() }
 }
