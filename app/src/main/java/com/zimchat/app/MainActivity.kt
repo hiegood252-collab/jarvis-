@@ -58,15 +58,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             speak("Okay, going to sleep. Say Hey ZimChat to wake me.")
             return
         }
-        // MUSIC
+        // MUSIC - opens in YouTube app, tap first video
         if (q.contains("play music") || q.contains("play song") || q.contains("play ")) {
             val song = q.replace("play music","").replace("play song","").replace("play ","").trim()
             binding.tvStatus.text = "You: $heard\n\nPlaying: $song"
             if (song.isEmpty()) {
-                speak("Opening music for you.")
+                speak("Opening music for you. Tap the first video to play it.")
                 openYouTube("Zimbabwe music")
             } else {
-                speak("Playing $song on YouTube.")
+                speak("Found $song on YouTube. Tap the first video to play it.")
                 openYouTube(song)
             }
             return
@@ -90,9 +90,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun openYouTube(query: String) {
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query)))
+            val intent = Intent(Intent.ACTION_SEARCH).apply {
+                setPackage("com.google.android.youtube")
+                putExtra("query", query)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
             startActivity(intent)
-        } catch (e: Exception) { speak("I could not open YouTube.") }
+        } catch (e: Exception) {
+            try {
+                val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://m.youtube.com/results?search_query=" + Uri.encode(query)))
+                startActivity(web)
+            } catch (e2: Exception) { speak("I could not open YouTube.") }
+        }
         handler.postDelayed({ if (handsFree) startListening() }, 3000)
     }
 
@@ -120,47 +129,4 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         setContentView(binding.root)
         tts = TextToSpeech(this, this)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
-        }
-        binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
-        binding.btnTalk.text = "WAKE"
-        binding.btnTalk.setOnClickListener {
-            if (!isAwake) {
-                isAwake = true; handsFree = true; binding.btnTalk.text = "SLEEP"
-                speak("Yes, I'm here. What do you want?")
-            } else {
-                isAwake = false; binding.btnTalk.text = "WAKE"
-                binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
-                speak("Okay, going to sleep.")
-            }
-        }
-    }
-
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale.ENGLISH
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String?) {}
-                override fun onDone(id: String?) { runOnUiThread { if (handsFree) listenAgain() } }
-                override fun onError(id: String?) { runOnUiThread { if (handsFree) listenAgain() } }
-            })
-            speakWithId("ZimChat is sleeping. Say Hey ZimChat to wake me.", "welcome")
-        }
-    }
-
-    private fun speak(text: String) { speakWithId(text, "answer") }
-    private fun speakWithId(text: String, id: String) { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) }
-
-    private fun startListening() {
-        if (isListening) return
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.ENGLISH)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, if (isAwake) "I'm listening..." else "Say Hey ZimChat...")
-        }
-        try { isListening = true; voiceLauncher.launch(intent) }
-        catch (e: Exception) { isListening = false; binding.tvStatus.text = "No voice app found. Install Google app." }
-    }
-
-    override fun onDestroy() { handsFree = false; tts?.shutdown(); super.onDestroy() }
-}
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1
