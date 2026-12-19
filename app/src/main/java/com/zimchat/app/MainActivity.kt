@@ -2,8 +2,10 @@ package com.zimchat.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -63,7 +65,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun handleHeard(heard: String) {
         val q = heard.lowercase(Locale.ENGLISH)
-        // WAKE WORD = "WAKE UP" ONLY
         if (!isAwake) {
             if (q.contains("wake up")) {
                 isAwake = true; setFace("happy")
@@ -84,6 +85,31 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             speak("Going home. Bubble stays on screen. Say wake up to wake me.")
             handler.postDelayed({ val i = Intent(Intent.ACTION_MAIN); i.addCategory(Intent.CATEGORY_HOME); i.flags = Intent.FLAG_ACTIVITY_NEW_TASK; startActivity(i) }, 1500)
             return
+        }
+        if (q.contains("flashlight") || q.contains("torch")) {
+            val on = q.contains("on")
+            try {
+                val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                cm.setTorchMode(cm.cameraIdList[0], on)
+                speak(if (on) "Flashlight on." else "Flashlight off.")
+            } catch (e: Exception) { speak("Flashlight not supported on this phone.") }
+            return
+        }
+        if (q.contains("weather")) {
+            speak("Checking weather for Bulawayo on Google.")
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=Bulawayo+weather"))) } catch (e: Exception) {}
+            handler.postDelayed({ if (handsFree) startListening() }, 3000); return
+        }
+        if (q.contains("news")) {
+            speak("Opening latest news for Zimbabwe.")
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=Zimbabwe+news&tbm=nws"))) } catch (e: Exception) {}
+            handler.postDelayed({ if (handsFree) startListening() }, 3000); return
+        }
+        if (q.contains("send whatsapp") || q.contains("whatsapp") && q.contains("saying")) {
+            val msg = if (q.contains("saying")) q.substringAfter("saying").trim() else "Hello from ZimChat"
+            speak("Opening WhatsApp to send: $msg")
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/?text=" + Uri.encode(msg)))) } catch (e: Exception) {}
+            handler.postDelayed({ if (handsFree) startListening() }, 3000); return
         }
         if (q.contains("search") || q.contains("google ")) {
             var query = q.replace("search for","").replace("search","").replace("on google","").replace("google","").trim()
@@ -171,9 +197,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
-        setFace("sleep")
-        binding.tvStatus.text = "Sleeping... Say 'Wake up' to wake me\n\nEverything by VOICE - no touch needed"
-        binding.btnTalk.text = "WAKE"
+        if (intent.getBooleanExtra("WAKE", false)) { isAwake = true }
+        setFace(if (isAwake) "happy" else "sleep")
+        binding.tvStatus.text = if (isAwake) "ZimChat is AWAKE - What do you want?" else "Sleeping... Say 'Wake up' to wake me\n\nEverything by VOICE - no touch needed"
+        binding.btnTalk.text = if (isAwake) "SLEEP" else "WAKE"
         binding.btnTalk.setOnClickListener {
             if (!isAwake) { isAwake = true; handsFree = true; binding.btnTalk.text = "SLEEP"; setFace("happy"); speak("Yes, I'm awake.") }
             else { isAwake = false; binding.btnTalk.text = "WAKE"; setFace("sleep"); speak("Okay, going to sleep. Say wake up to wake me.") }
@@ -185,6 +212,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("WAKE", false)) {
+            isAwake = true; setFace("happy"); binding.btnTalk.text = "SLEEP"
+            binding.tvStatus.text = "ZimChat is AWAKE - What do you want?"
+            speak("Yes, I'm awake. What do you want?")
+        }
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             tts?.language = Locale.ENGLISH
@@ -193,7 +229,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 override fun onDone(id: String?) { runOnUiThread { if (handsFree) listenAgain() } }
                 override fun onError(id: String?) { runOnUiThread { if (handsFree) listenAgain() } }
             })
-            speakWithId("ZimChat is sleeping. Say wake up to wake me.", "welcome")
+            if (isAwake) speakWithId("Yes, I'm awake. What do you want?", "welcome")
+            else speakWithId("ZimChat is sleeping. Say wake up to wake me.", "welcome")
         }
     }
 
