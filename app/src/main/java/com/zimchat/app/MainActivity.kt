@@ -1,13 +1,13 @@
 package com.zimchat.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -17,7 +17,20 @@ import java.util.Locale
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var binding: ActivityMainBinding
     private var tts: TextToSpeech? = null
-    private var recognizer: SpeechRecognizer? = null
+
+    private val voiceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: ""
+            if (heard.isNotEmpty()) {
+                binding.tvStatus.text = "You said: $heard"
+                speak("You said $heard")
+            } else {
+                binding.tvStatus.text = "Didn't hear you. Tap TALK again."
+            }
+        } else {
+            binding.tvStatus.text = "Didn't hear you. Tap TALK again."
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,36 +56,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun startListening() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            binding.tvStatus.text = "Speech not available on this phone"
-            return
-        }
-        recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.ENGLISH)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak now...")
         }
-        binding.tvStatus.text = "Listening... speak now"
-        recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(p: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(v: Float) {}
-            override fun onBufferReceived(b: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onError(e: Int) { binding.tvStatus.text = "Didn't hear you. Tap TALK again." }
-            override fun onResults(r: Bundle?) {
-                val heard = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                binding.tvStatus.text = "You said: $heard"
-                speak("You said $heard")
-            }
-            override fun onPartialResults(p: Bundle?) {}
-            override fun onEvent(a: Int, b: Bundle?) {}
-        })
-        recognizer?.startListening(intent)
+        try {
+            binding.tvStatus.text = "Listening... speak now"
+            voiceLauncher.launch(intent)
+        } catch (e: Exception) {
+            binding.tvStatus.text = "No voice app found. Install Google app."
+        }
     }
 
     override fun onDestroy() {
-        recognizer?.destroy()
         tts?.shutdown()
         super.onDestroy()
     }
