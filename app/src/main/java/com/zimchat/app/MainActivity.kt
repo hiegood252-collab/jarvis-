@@ -58,7 +58,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             speak("Okay, going to sleep. Say Hey ZimChat to wake me.")
             return
         }
-        // MUSIC - opens in YouTube app, tap first video
         if (q.contains("play music") || q.contains("play song") || q.contains("play ")) {
             val song = q.replace("play music","").replace("play song","").replace("play ","").trim()
             binding.tvStatus.text = "You: $heard\n\nPlaying: $song"
@@ -71,7 +70,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             return
         }
-        // STORY
         if (q.contains("story") || q.contains("tell me")) {
             storyCount++
             val story = if (storyCount % 2 == 1) {
@@ -129,4 +127,50 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         setContentView(binding.root)
         tts = TextToSpeech(this, this)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        }
+        binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
+        binding.btnTalk.text = "WAKE"
+        binding.btnTalk.setOnClickListener {
+            if (!isAwake) {
+                isAwake = true
+                handsFree = true
+                binding.btnTalk.text = "SLEEP"
+                speak("Yes, I'm here. What do you want?")
+            } else {
+                isAwake = false
+                binding.btnTalk.text = "WAKE"
+                binding.tvStatus.text = "Sleeping... Say 'Hey ZimChat' to wake me"
+                speak("Okay, going to sleep.")
+            }
+        }
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            tts?.language = Locale.ENGLISH
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { runOnUiThread { if (handsFree) listenAgain() } }
+                override fun onError(id: String?) { runOnUiThread { if (handsFree) listenAgain() } }
+            })
+            speakWithId("ZimChat is sleeping. Say Hey ZimChat to wake me.", "welcome")
+        }
+    }
+
+    private fun speak(text: String) { speakWithId(text, "answer") }
+    private fun speakWithId(text: String, id: String) { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) }
+
+    private fun startListening() {
+        if (isListening) return
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.ENGLISH)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, if (isAwake) "I'm listening..." else "Say Hey ZimChat...")
+        }
+        try { isListening = true; voiceLauncher.launch(intent) }
+        catch (e: Exception) { isListening = false; binding.tvStatus.text = "No voice app found. Install Google app." }
+    }
+
+    override fun onDestroy() { handsFree = false; tts?.shutdown(); super.onDestroy() }
+}
