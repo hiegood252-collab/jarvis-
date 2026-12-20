@@ -6,6 +6,8 @@ import android.speech.tts.TextToSpeech
 import android.view.WindowManager
 import android.view.animation.AnimationUtils
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.ImageView
@@ -31,6 +33,12 @@ class JarvisActivity : Activity(), TextToSpeech.OnInitListener {
         face.setImageResource(R.drawable.jarvis_face)
 
         webView.webViewClient = WebViewClient()
+        // FIX: Allow Mic inside WebView - this was blocking it!
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread { request.grant(request.resources) }
+            }
+        }
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
