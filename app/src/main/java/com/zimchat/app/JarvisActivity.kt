@@ -35,6 +35,11 @@ class JarvisActivity : Activity(), TextToSpeech.OnInitListener {
         statusText = findViewById(R.id.status_text)
         face.setImageResource(R.drawable.jarvis_face)
 
+        // Ask for Mic permission - THIS WAS MISSING!
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 123)
+        }
+
         tts = TextToSpeech(this, this)
         recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         recognizer.setRecognitionListener(object : RecognitionListener {
@@ -66,6 +71,15 @@ class JarvisActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         face.postDelayed({ speak("Jarvis ready for this phone. Tap the mic button and say wake up") }, 2000)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, perms, results)
+        if (code == 123 && results.isNotEmpty() && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Mic Allowed - Tap button now!", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(this, "Mic DENIED - Go to Settings > Apps > ZimChat > Allow Mic", Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onInit(status: Int) { if (status == TextToSpeech.SUCCESS) { tts.language = Locale.US; ttsReady = true } }
