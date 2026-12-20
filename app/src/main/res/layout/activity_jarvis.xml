@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     android:background="#000000"
-    android:keepScreenOn="true">
+    android:gravity="center">
 
     <ImageView
-        android:id="@+id/jarvisFace"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:id="@+id/jarvis_face"
+        android:layout_width="300dp"
+        android:layout_height="300dp"
         android:src="@drawable/jarvis_face"
-        android:scaleType="centerCrop"
-        android:contentDescription="ZIMCHAT" />
+        android:contentDescription="Jarvis Face" />
 
     <WebView
-        android:id="@+id/jarvisWeb"
+        android:id="@+id/jarvis_webview"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone" />
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 
-</FrameLayout>
+</LinearLayout>
