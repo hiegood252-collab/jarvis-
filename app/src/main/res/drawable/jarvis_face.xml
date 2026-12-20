@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="400dp"
+    android:height="400dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+
+    <!-- Outer glow ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="3"
+        android:pathData="M200,20 A180,180 0 1,1 199.9,20" />
+
+    <!-- Middle ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00BFFF"
+        android:strokeWidth="6"
+        android:pathData="M200,60 A140,140 0 1,1 199.9,60" />
+
+    <!-- Inner ring dashed -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00FFFF"
+        android:strokeWidth="4"
+        android:pathData="M200,100 A100,100 0 1,1 199.9,100" />
+
+    <!-- Center core -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M200,150 A50,50 0 1,1 199.9,150" />
+
+    <!-- Center white hot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M200,175 A25,25 0 1,1 199.9,175" />
+
+    <!-- Side ticks -->
+    <path
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="8"
+        android:pathData="M200,10 L200,30 M200,370 L200,390 M10,200 L30,200 M370,200 L390,200" />
+</vector>
