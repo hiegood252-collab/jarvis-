@@ -1,26 +1,15 @@
 <!DOCTYPE html>
-<html>
-<head><meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{background:#000;color:#0af;font-family:sans-serif;text-align:center;padding:20px}button{padding:20px 40px;font-size:22px;border-radius:50px;background:#0af;color:#fff;border:none}#log{margin-top:20px;font-size:18px;color:#fff}</style>
-</head>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{background:#000;color:#00d4ff;font-family:sans-serif;text-align:center;padding-top:20px}
+button{background:#00aaff;color:#fff;border:none;padding:18px 30px;font-size:22px;border-radius:40px;width:90%}
+#status{color:#fff;font-size:18px;margin-top:15px}
+</style></head>
 <body>
 <h2>🎤 TAP TO TALK TO JARVIS</h2>
-<button onclick="listen()">🎤 TAP & SAY WAKE UP</button>
-<div id="log">Tap button, then say WAKE UP</div>
+<button onclick="Android.startListening()">🎤 TAP & SAY WAKE UP</button>
+<div id="status">Tap button and speak</div>
 <script>
-let awake=false;
-function listen(){
-  const rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-  rec.lang='en-US';
-  rec.onresult=function(e){
-    let heard=e.results[0][0].transcript.toLowerCase();
-    document.getElementById('log').innerText="Heard: "+heard;
-    Android.onHeard(heard);
-    if(heard.includes('wake up') && !awake){awake=true; Android.onWake();}
-  };
-  rec.onerror=function(e){document.getElementById('log').innerText="Error: "+e.error+" - Tap again";}
-  rec.start();
-}
+function setStatus(t){document.getElementById('status').innerText=t}
 </script>
-</body>
-</html>
+</body></html>
